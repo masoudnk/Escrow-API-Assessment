@@ -1,0 +1,30 @@
+name: Escrow tests
+on: [pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: localtest
+          POSTGRES_DB: escrow_test
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DB_USERNAME: postgres
+      DB_PASSWORD: localtest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_pgsql, mbstring, dom
+          coverage: none
+      - run: cp .env.example .env
+      - run: composer install --prefer-dist --no-interaction
+      - run: php artisan test
+      - run: vendor/bin/phpstan analyse --memory-limit=512M --no-progress
+      - run: composer audit --locked
